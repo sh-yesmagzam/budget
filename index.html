@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Семейный бюджет</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#12233F;
+    --ink-soft:#33455E;
+    --paper:#F3F4F0;
+    --panel:#FFFFFF;
+    --slate:#66748A;
+    --line:#DEE1DB;
+    --gold:#A9823F;
+    --gold-soft:#E8DCC4;
+    --pos:#2F6E52;
+    --neg:#AA4433;
+    --pos-bg:#E7F0EA;
+    --neg-bg:#F5E7E3;
+    --font-display: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Times New Roman', serif;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);font-family:var(--font-body);}
+  #app{max-width:1180px;margin:0 auto;padding:28px 24px 64px;}
+
+  .masthead{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;
+    border-bottom:2px solid var(--ink);padding-bottom:16px;margin-bottom:6px;}
+  .masthead h1{font-family:var(--font-display);font-weight:600;font-size:28px;margin:0;letter-spacing:.2px;}
+  .masthead .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);font-weight:600;margin-bottom:2px;}
+  .masthead .period-tag{font-family:var(--font-mono);font-size:13px;color:var(--slate);align-self:flex-end;}
+
+  nav.tabs{display:flex;gap:2px;margin:22px 0 20px;border-bottom:1px solid var(--line);}
+  nav.tabs button{font-family:var(--font-body);font-size:14px;font-weight:600;color:var(--slate);
+    background:none;border:none;padding:10px 4px;margin-right:26px;cursor:pointer;
+    border-bottom:2px solid transparent;letter-spacing:.01em;}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--gold);}
+  nav.tabs button:hover{color:var(--ink);}
+
+  .panel{background:var(--panel);border:1px solid var(--line);padding:22px 24px;margin-bottom:18px;}
+  .panel h2{font-family:var(--font-display);font-size:17px;margin:0 0 14px;font-weight:600;}
+  .panel h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--slate);margin:0 0 10px;font-weight:600;}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  @media(max-width:760px){.grid-2{grid-template-columns:1fr;}}
+
+  label{display:block;font-size:12px;color:var(--slate);margin-bottom:5px;font-weight:600;}
+  input[type=month], input[type=text], input[type=number], select{
+    font-family:var(--font-body);font-size:14px;padding:8px 10px;border:1px solid var(--line);
+    background:#fff;color:var(--ink);width:100%;}
+  input[type=file]{font-size:13px;}
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;}
+  .field{min-width:190px;flex:1;}
+
+  .btn{font-family:var(--font-body);font-size:13.5px;font-weight:600;padding:9px 18px;border:1px solid var(--ink);
+    background:var(--ink);color:#fff;cursor:pointer;letter-spacing:.01em;}
+  .btn:hover{background:var(--ink-soft);}
+  .btn.secondary{background:#fff;color:var(--ink);}
+  .btn.secondary:hover{background:var(--paper);}
+  .btn.gold{background:var(--gold);border-color:var(--gold);color:#fff;}
+  .btn.gold:hover{background:#8f6d34;}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+  .btn-sm{font-size:12px;padding:4px 9px;}
+
+  .dropzone{border:1.5px dashed var(--line);padding:22px;text-align:center;color:var(--slate);font-size:13.5px;}
+  .dropzone.drag{border-color:var(--gold);background:var(--gold-soft);}
+
+  .log{font-family:var(--font-mono);font-size:12px;color:var(--slate);margin-top:12px;line-height:1.7;}
+  .log .ok{color:var(--pos);}
+  .log .err{color:var(--neg);}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;}
+  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--slate);
+     border-bottom:1px solid var(--ink);padding:0 8px 8px;font-weight:600;}
+  td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  td input, td select{border:1px solid transparent;background:transparent;padding:4px 5px;font-size:13.5px;width:100%;}
+  td input:hover, td select:hover, td input:focus, td select:focus{border-color:var(--line);background:#fff;}
+  td.amount{font-family:var(--font-mono);text-align:right;}
+  td.amount input{text-align:right;font-family:var(--font-mono);}
+  tr.income td.amount{color:var(--pos);}
+  tr.expense td.amount{color:var(--neg);}
+  tfoot td{font-weight:700;border-bottom:none;border-top:2px solid var(--ink);padding-top:9px;}
+  .del-btn{background:none;border:none;color:var(--slate);cursor:pointer;font-size:15px;line-height:1;}
+  .del-btn:hover{color:var(--neg);}
+  .table-wrap{overflow-x:auto;}
+
+  .chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--line);
+    padding:5px 10px;font-size:12.5px;}
+  .chip button{border:none;background:none;color:var(--slate);cursor:pointer;font-size:13px;padding:0;}
+  .chip button:hover{color:var(--neg);}
+  .chip.locked{color:var(--slate);font-style:italic;}
+
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px;}
+  @media(max-width:760px){.cards{grid-template-columns:1fr;}}
+  .card{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--ink);padding:16px 18px;}
+  .card .label{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--slate);font-weight:600;margin-bottom:6px;}
+  .card .value{font-family:var(--font-mono);font-size:25px;font-weight:600;letter-spacing:-.2px;}
+  .card.income{border-top-color:var(--pos);}
+  .card.expense{border-top-color:var(--neg);}
+  .card.balance .value.neg{color:var(--neg);}
+  .card.balance .value.pos{color:var(--pos);}
+
+  .dev-table td.num, .dev-table th.num{text-align:right;font-family:var(--font-mono);}
+  .tag-up{color:var(--neg);font-weight:600;}
+  .tag-down{color:var(--pos);font-weight:600;}
+  .tag-flat{color:var(--slate);}
+
+  .empty{color:var(--slate);font-size:13.5px;padding:18px 0;text-align:center;}
+  .saved-list{display:flex;flex-wrap:wrap;gap:8px;}
+  .saved-list .item{border:1px solid var(--line);padding:6px 10px;font-size:12.5px;display:flex;gap:8px;align-items:center;font-family:var(--font-mono);}
+  .saved-list .item button{border:none;background:none;color:var(--slate);cursor:pointer;}
+  .saved-list .item button:hover{color:var(--neg);}
+
+  .footnote{font-size:12px;color:var(--slate);margin-top:10px;line-height:1.6;}
+  .actions-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;}
+  canvas{max-width:100%;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="masthead">
+    <div>
+      <div class="eyebrow">Личные финансы</div>
+      <h1>Семейный бюджет</h1>
+    </div>
+    <div class="period-tag" id="periodTag">Период не выбран</div>
+  </div>
+
+  <nav class="tabs">
+    <button data-tab="upload" class="active">Загрузка</button>
+    <button data-tab="ops">Операции</button>
+    <button data-tab="dash">Бюджет</button>
+  </nav>
+
+  <!-- TAB: UPLOAD -->
+  <section id="tab-upload">
+    <div class="panel">
+      <h2>Период и выписки</h2>
+      <div class="row">
+        <div class="field">
+          <label for="periodInput">Отчётный месяц</label>
+          <input type="month" id="periodInput">
+        </div>
+        <div class="field" style="flex:2;">
+          <label for="pdfInput">Банковские выписки (PDF, можно несколько файлов сразу)</label>
+          <input type="file" id="pdfInput" accept="application/pdf" multiple>
+        </div>
+        <div>
+          <button class="btn gold" id="extractBtn">Извлечь операции</button>
+        </div>
+      </div>
+      <div class="log" id="uploadLog"></div>
+      <div class="footnote">
+        Распознавание построено на эвристике: дата в начале строки + сумма в конце. Формат выписок у Kaspi, Halyk,
+        ForteBank и Freedom Bank отличается, поэтому часть строк может распознаться неточно или не распознаться совсем.
+        Проверьте и скорректируйте результат на вкладке «Операции» перед сохранением — это ожидаемый шаг, а не сбой.
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Сохранённые периоды</h2>
+      <div class="saved-list" id="savedList"><span class="empty">Пока ничего не сохранено</span></div>
+    </div>
+  </section>
+
+  <!-- TAB: OPERATIONS -->
+  <section id="tab-ops" style="display:none;">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <h2 style="margin:0;">Операции за период</h2>
+        <button class="btn secondary btn-sm" id="addRowBtn">+ Добавить строку</button>
+      </div>
+      <div class="table-wrap">
+        <table id="opsTable">
+          <thead>
+            <tr><th style="width:120px;">Дата</th><th>Описание</th><th style="width:130px;">Сумма, ₸</th><th style="width:200px;">Группа</th><th style="width:30px;"></th></tr>
+          </thead>
+          <tbody id="opsBody"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2">Итого</td>
+              <td class="amount" id="opsTotalAmount">—</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="empty" id="opsEmpty" style="display:none;">Операций нет. Загрузите выписку или добавьте строку вручную.</div>
+    </div>
+
+    <div class="panel">
+      <h3>Группы расходов</h3>
+      <div class="chip-row" id="groupChips"></div>
+      <div class="row">
+        <div class="field"><input type="text" id="newGroupInput" placeholder="Название новой группы"></div>
+        <button class="btn secondary btn-sm" id="addGroupBtn">Добавить группу</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB: DASHBOARD -->
+  <section id="tab-dash" style="display:none;">
+    <div class="panel">
+      <div class="row" style="align-items:flex-end;">
+        <div class="field">
+          <label for="compareSelect">Сравнить с периодом</label>
+          <select id="compareSelect"></select>
+        </div>
+        <button class="btn secondary" id="refreshDashBtn">Обновить</button>
+        <div style="flex:1;"></div>
+        <button class="btn secondary" id="saveMonthBtn">Сохранить месяц в архив</button>
+        <button class="btn gold" id="exportBtn">Скачать Excel</button>
+      </div>
+    </div>
+
+    <div class="cards">
+      <div class="card income"><div class="label">Доходы</div><div class="value" id="cardIncome">—</div></div>
+      <div class="card expense"><div class="label">Расходы</div><div class="value" id="cardExpense">—</div></div>
+      <div class="card balance"><div class="label">Баланс</div><div class="value" id="cardBalance">—</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h2>Структура расходов</h2>
+        <canvas id="donutChart" height="240"></canvas>
+      </div>
+      <div class="panel">
+        <h2>Текущий период vs предыдущий</h2>
+        <canvas id="barChart" height="240"></canvas>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Отклонения по группам</h2>
+      <div class="table-wrap">
+        <table class="dev-table">
+          <thead>
+            <tr><th>Группа</th><th class="num">Текущий период</th><th class="num">Предыдущий период</th><th class="num">Δ, ₸</th><th class="num">Δ, %</th></tr>
+          </thead>
+          <tbody id="devBody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="devEmpty" style="display:none;">Нет данных для сравнения — сохраните ещё один период, чтобы увидеть отклонения.</div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+  const INCOME_GROUP = "Доход";
+  const EXCLUDE_GROUP = "Переводы (исключить)";
+  const DEFAULT_GROUPS = ["Продукты","Транспорт","ЖКХ и связь","Рестораны и кафе","Здоровье",
+    "Одежда и обувь","Развлечения и хобби","Жильё","Образование",EXCLUDE_GROUP,INCOME_GROUP,"Прочее"];
+
+  const KEYWORDS = {
+    "Продукты": ["magnum","small","galmart","anvar","дастархан","food city","маркет","metro","ramstore","grocery"],
+    "Транспорт": ["такси","taxi","yandex","indriver","азс","gsm","shell","парковка","topaz","helios","автогаз"],
+    "ЖКХ и связь": ["kcell","beeline","tele2","altel","жкх","коммун","интернет","skytel","жилкомсервис"],
+    "Рестораны и кафе": ["кафе","ресторан","coffee","кофе","starbucks","wolt","glovo","chocofood","costa"],
+    "Здоровье": ["аптека","clinic","клиника","дентал","дантист","стоматол","pharmacy"],
+    "Одежда и обувь": ["zara","waikiki","h&m","sportmaster","concept","mango","ccc"],
+    "Развлечения и хобби": ["kino","кино","cinema","sportlife","fitness","велос","tsum"],
+    "Жильё": ["аренда","ипотека","rent"],
+    "Образование": ["образован","школа","детский сад","курсы","universit"],
+    [EXCLUDE_GROUP]: ["перевод между","собственный перевод","перевод себе"]
+  };
+
+  const CHART_PALETTE = ["#12233F","#A9823F","#5B7B8C","#8C5B4A","#6B7F5B","#7A5B7F","#B0483A","#3E6E8C","#8A7A3F","#4A6B5B"];
+
+  let state = { period: "", transactions: [], groups: DEFAULT_GROUPS.slice() };
+  let rowSeq = 1;
+  let donutChart = null, barChart = null;
+
+  // ---------- utils ----------
+  function fmt(n){
+    const sign = n < 0 ? "-" : "";
+    const v = Math.round(Math.abs(n));
+    return sign + v.toLocaleString("ru-RU") + " ₸";
+  }
+  function pct(a,b){
+    if(!b) return a ? 100 : 0;
+    return ((a-b)/Math.abs(b))*100;
+  }
+  function logMsg(text, cls){
+    const el = document.getElementById("uploadLog");
+    const line = document.createElement("div");
+    if(cls) line.className = cls;
+    line.textContent = text;
+    el.appendChild(line);
+  }
+  function prevPeriod(period){
+    if(!period) return "";
+    const parts = period.split("-").map(Number);
+    let y = parts[0], m = parts[1]-1;
+    if(m === 0){ m = 12; y -= 1; }
+    return y + "-" + String(m).padStart(2,"0");
+  }
+
+  // ---------- category guess ----------
+  function guessGroup(desc, amount){
+    if(amount > 0) return INCOME_GROUP;
+    const d = desc.toLowerCase();
+    for(const g in KEYWORDS){
+      if(KEYWORDS[g].some(k => d.includes(k))) return g;
+    }
+    return "Прочее";
+  }
+
+  // ---------- PDF text extraction ----------
+  async function extractTextFromPdf(file){
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    let text = "";
+    for(let i=1; i<=pdf.numPages; i++){
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      let lastY = null, line = "";
+      for(const it of content.items){
+        const y = Math.round(it.transform[5]);
+        if(lastY !== null && Math.abs(y-lastY) > 2){
+          text += line + "\n";
+          line = "";
+        }
+        line += it.str + " ";
+        lastY = y;
+      }
+      text += line + "\n";
+    }
+    return text;
+  }
+
+  function parseTextToTransactions(text){
+    const lines = text.split(/\r?\n/);
+    const dateRe = /^(\d{2})[.\/](\d{2})[.\/](\d{2,4})\s*(?:\d{1,2}:\d{2})?\s*/;
+    const amountRe = /(-)?\d{1,3}(?:[ \u00A0]\d{3})*(?:[.,]\d{2})?\s*(?:₸|KZT|тг\.?)?/gi;
+    const incomeKw = /(пополнение|приход|зачислен|поступлен|credit|возврат)/i;
+    const expenseKw = /(покупка|оплата|списан|debit|расход|снятие)/i;
+    const out = [];
+    for(const raw of lines){
+      const line = raw.trim();
+      if(!line) continue;
+      const m = line.match(dateRe);
+      if(!m) continue;
+      const dd = m[1], mm = m[2];
+      let yyyy = m[3];
+      if(yyyy.length === 2) yyyy = "20" + yyyy;
+      const date = yyyy + "-" + mm + "-" + dd;
+      const tail = line.slice(m[0].length);
+      const amtMatches = [...tail.matchAll(amountRe)].filter(x => /\d/.test(x[0]));
+      if(amtMatches.length === 0) continue;
+      const last = amtMatches[amtMatches.length-1];
+      let amountStr = last[0].trim();
+      let desc = (tail.slice(0,last.index) + " " + tail.slice(last.index+last[0].length)).replace(/\s+/g," ").trim();
+      let negative = /^-/.test(amountStr);
+      let numClean = amountStr.replace(/^-/,"").replace(/[ \u00A0]/g,"").replace(",",".").replace(/(₸|KZT|тг\.?)/gi,"").trim();
+      let amount = parseFloat(numClean);
+      if(isNaN(amount)) continue;
+      if(incomeKw.test(desc) && !negative){ /* keep positive */ }
+      else if(expenseKw.test(desc)){ negative = true; }
+      else if(!negative){ negative = true; }
+      amount = negative ? -Math.abs(amount) : Math.abs(amount);
+      out.push({ id: "r" + (rowSeq++), date, desc: desc || "(без описания)", amount, group: guessGroup(desc, amount) });
+    }
+    return out;
+  }
+
+  // ---------- summary ----------
+  function computeSummary(transactions, groups){
+    let income = 0, expense = 0;
+    const byGroup = {};
+    groups.forEach(g => { if(g !== INCOME_GROUP) byGroup[g] = 0; });
+    transactions.forEach(t => {
+      if(t.amount > 0){
+        income += t.amount;
+      } else {
+        const amt = Math.abs(t.amount);
+        if(t.group !== EXCLUDE_GROUP) expense += amt;
+        byGroup[t.group] = (byGroup[t.group] || 0) + amt;
+      }
+    });
+    return { income, expense, balance: income - expense, byGroup };
+  }
+
+  // ---------- storage ----------
+  async function saveMonth(){
+    if(!state.period){ alert("Укажите отчётный месяц перед сохранением."); return; }
+    const summary = computeSummary(state.transactions, state.groups);
+    const payload = { period: state.period, transactions: state.transactions, groups: state.groups, summary, savedAt: new Date().toISOString() };
+    try{
+      const res = await window.storage.set("budget:" + state.period, JSON.stringify(payload));
+      if(!res){ alert("Не удалось сохранить период."); return; }
+      await refreshSavedList();
+      alert("Период " + state.period + " сохранён в архив.");
+    }catch(e){ console.error(e); alert("Ошибка сохранения: " + e.message); }
+  }
+
+  async function loadMonth(period){
+    try{
+      const res = await window.storage.get("budget:" + period);
+      if(res && res.value) return JSON.parse(res.value);
+    }catch(e){ /* not found */ }
+    return null;
+  }
+
+  async function deleteMonth(period){
+    try{
+      await window.storage.delete("budget:" + period);
+      await refreshSavedList();
+      await populateCompareSelect();
+    }catch(e){ console.error(e); }
+  }
+
+  async function listSavedMonths(){
+    try{
+      const res = await window.storage.list("budget:");
+      if(res && res.keys) return res.keys.map(k => k.replace("budget:","")).sort();
+    }catch(e){ /* none saved */ }
+    return [];
+  }
+
+  async function refreshSavedList(){
+    const el = document.getElementById("savedList");
+    const months = await listSavedMonths();
+    el.innerHTML = "";
+    if(months.length === 0){
+      el.innerHTML = '<span class="empty">Пока ничего не сохранено</span>';
+      return;
+    }
+    months.forEach(p => {
+      const item = document.createElement("div");
+      item.className = "item";
+      item.innerHTML = '<span>' + p + '</span>';
+      const del = document.createElement("button");
+      del.textContent = "✕";
+      del.onclick = () => { if(confirm("Удалить сохранённый период " + p + "?")) deleteMonth(p); };
+      item.appendChild(del);
+      el.appendChild(item);
+    });
+  }
+
+  // ---------- render: operations table ----------
+  function renderOpsTable(){
+    const body = document.getElementById("opsBody");
+    body.innerHTML = "";
+    document.getElementById("opsEmpty").style.display = state.transactions.length ? "none" : "block";
+    state.transactions
+      .slice()
+      .sort((a,b) => (a.date || "").localeCompare(b.date || ""))
+      .forEach(t => {
+        const tr = document.createElement("tr");
+        tr.className = t.amount >= 0 ? "income" : "expense";
+
+        const tdDate = document.createElement("td");
+        const inDate = document.createElement("input");
+        inDate.type = "date"; inDate.value = t.date || "";
+        inDate.onchange = e => { t.date = e.target.value; renderDashIfVisible(); };
+        tdDate.appendChild(inDate);
+
+        const tdDesc = document.createElement("td");
+        const inDesc = document.createElement("input");
+        inDesc.type = "text"; inDesc.value = t.desc || "";
+        inDesc.onchange = e => { t.desc = e.target.value; };
+        tdDesc.appendChild(inDesc);
+
+        const tdAmt = document.createElement("td");
+        tdAmt.className = "amount";
+        const inAmt = document.createElement("input");
+        inAmt.type = "number"; inAmt.step = "0.01"; inAmt.value = t.amount;
+        inAmt.onchange = e => { t.amount = parseFloat(e.target.value) || 0; tr.className = t.amount >= 0 ? "income" : "expense"; renderOpsTotals(); renderDashIfVisible(); };
+        tdAmt.appendChild(inAmt);
+
+        const tdGroup = document.createElement("td");
+        const sel = document.createElement("select");
+        state.groups.forEach(g => {
+          const opt = document.createElement("option");
+          opt.value = g; opt.textContent = g;
+          if(g === t.group) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.onchange = e => { t.group = e.target.value; renderDashIfVisible(); };
+        tdGroup.appendChild(sel);
+
+        const tdDel = document.createElement("td");
+        const delBtn = document.createElement("button");
+        delBtn.className = "del-btn"; delBtn.textContent = "✕";
+        delBtn.onclick = () => { state.transactions = state.transactions.filter(x => x.id !== t.id); renderOpsTable(); renderOpsTotals(); renderDashIfVisible(); };
+        tdDel.appendChild(delBtn);
+
+        tr.appendChild(tdDate); tr.appendChild(tdDesc); tr.appendChild(tdAmt); tr.appendChild(tdGroup); tr.appendChild(tdDel);
+        body.appendChild(tr);
+      });
+    renderOpsTotals();
+  }
+
+  function renderOpsTotals(){
+    const total = state.transactions.reduce((s,t) => s + t.amount, 0);
+    document.getElementById("opsTotalAmount").textContent = fmt(total);
+  }
+
+  function renderGroupChips(){
+    const el = document.getElementById("groupChips");
+    el.innerHTML = "";
+    state.groups.forEach(g => {
+      const chip = document.createElement("div");
+      const locked = (g === INCOME_GROUP || g === EXCLUDE_GROUP || g === "Прочее");
+      chip.className = "chip" + (locked ? " locked" : "");
+      chip.innerHTML = "<span>" + g + "</span>";
+      if(!locked){
+        const rm = document.createElement("button");
+        rm.textContent = "✕";
+        rm.onclick = () => {
+          const inUse = state.transactions.some(t => t.group === g);
+          if(inUse && !confirm('Группа "' + g + '" используется в операциях. Такие операции будут переведены в «Прочее». Удалить группу?')) return;
+          state.transactions.forEach(t => { if(t.group === g) t.group = "Прочее"; });
+          state.groups = state.groups.filter(x => x !== g);
+          renderGroupChips(); renderOpsTable();
+        };
+        chip.appendChild(rm);
+      }
+      el.appendChild(chip);
+    });
+  }
+
+  // ---------- render: dashboard ----------
+  async function populateCompareSelect(){
+    const sel = document.getElementById("compareSelect");
+    const months = await listSavedMonths();
+    const current = state.period;
+    const suggested = prevPeriod(current);
+    sel.innerHTML = "";
+    const noneOpt = document.createElement("option");
+    noneOpt.value = ""; noneOpt.textContent = "Не сравнивать";
+    sel.appendChild(noneOpt);
+    months.filter(m => m !== current).forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m; opt.textContent = m;
+      if(m === suggested) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  function renderDashIfVisible(){
+    if(document.getElementById("tab-dash").style.display !== "none") renderDashboard();
+  }
+
+  async function renderDashboard(){
+    document.getElementById("periodTag").textContent = state.period ? ("Период: " + state.period) : "Период не выбран";
+    const summary = computeSummary(state.transactions, state.groups);
+
+    document.getElementById("cardIncome").textContent = fmt(summary.income);
+    document.getElementById("cardExpense").textContent = fmt(summary.expense);
+    const balEl = document.getElementById("cardBalance");
+    balEl.textContent = fmt(summary.balance);
+    balEl.className = "value " + (summary.balance < 0 ? "neg" : "pos");
+
+    const compareSel = document.getElementById("compareSelect");
+    const comparePeriod = compareSel.value;
+    let prevSummary = null;
+    if(comparePeriod){
+      const saved = await loadMonth(comparePeriod);
+      if(saved) prevSummary = saved.summary;
+    }
+
+    // donut: current expense breakdown
+    const expenseGroups = Object.keys(summary.byGroup).filter(g => g !== INCOME_GROUP && g !== EXCLUDE_GROUP && summary.byGroup[g] > 0);
+    const donutData = expenseGroups.map(g => summary.byGroup[g]);
+    const donutColors = expenseGroups.map((_,i) => CHART_PALETTE[i % CHART_PALETTE.length]);
+
+    if(donutChart) donutChart.destroy();
+    donutChart = new Chart(document.getElementById("donutChart"), {
+      type: "doughnut",
+      data: { labels: expenseGroups, datasets: [{ data: donutData, backgroundColor: donutColors, borderWidth: 1, borderColor: "#fff" }] },
+      options: { plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } } }
+    });
+
+    // bar: current vs previous per group
+    const barGroups = Array.from(new Set([...expenseGroups, ...(prevSummary ? Object.keys(prevSummary.byGroup).filter(g => g !== INCOME_GROUP && g !== EXCLUDE_GROUP && prevSummary.byGroup[g] > 0) : [])]));
+    const curVals = barGroups.map(g => summary.byGroup[g] || 0);
+    const prevVals = barGroups.map(g => prevSummary ? (prevSummary.byGroup[g] || 0) : 0);
+
+    if(barChart) barChart.destroy();
+    barChart = new Chart(document.getElementById("barChart"), {
+      type: "bar",
+      data: {
+        labels: barGroups,
+        datasets: [
+          { label: "Текущий период", data: curVals, backgroundColor: "#12233F" },
+          { label: "Предыдущий период", data: prevVals, backgroundColor: "#A9823F" }
+        ]
+      },
+      options: { indexAxis: "y", plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } },
+        scales: { x: { ticks: { callback: v => Number(v).toLocaleString("ru-RU") } } } }
+    });
+
+    // deviation table
+    const devBody = document.getElementById("devBody");
+    devBody.innerHTML = "";
+    document.getElementById("devEmpty").style.display = prevSummary ? "none" : "block";
+    if(prevSummary){
+      const rows = Array.from(new Set([...Object.keys(summary.byGroup), ...Object.keys(prevSummary.byGroup)]))
+        .filter(g => g !== INCOME_GROUP);
+      rows.forEach(g => {
+        const cur = summary.byGroup[g] || 0;
+        const prev = prevSummary.byGroup[g] || 0;
+        if(cur === 0 && prev === 0) return;
+        const delta = cur - prev;
+        const dpct = pct(cur, prev);
+        const tr = document.createElement("tr");
+        const tag = Math.abs(delta) < 1 ? '<span class="tag-flat">без изменений</span>' :
+          (delta > 0 ? '<span class="tag-up">▲ рост</span>' : '<span class="tag-down">▼ снижение</span>');
+        tr.innerHTML = "<td>" + g + "</td>" +
+          '<td class="num">' + fmt(cur) + "</td>" +
+          '<td class="num">' + fmt(prev) + "</td>" +
+          '<td class="num">' + (delta>=0?"+":"") + fmt(delta) + "</td>" +
+          '<td class="num">' + (isFinite(dpct) ? ((dpct>=0?"+":"") + dpct.toFixed(1) + "%") : "—") + " " + tag + "</td>";
+        devBody.appendChild(tr);
+      });
+    }
+  }
+
+  // ---------- excel export ----------
+  async function exportExcel(){
+    if(!state.transactions.length){ alert("Нет операций для экспорта."); return; }
+    const wb = XLSX.utils.book_new();
+
+    const txRows = state.transactions
+      .slice().sort((a,b) => (a.date||"").localeCompare(b.date||""))
+      .map(t => ({ "Дата": t.date, "Описание": t.desc, "Сумма, ₸": t.amount, "Группа": t.group }));
+    const ws1 = XLSX.utils.json_to_sheet(txRows);
+    XLSX.utils.book_append_sheet(wb, ws1, "Операции");
+
+    const summary = computeSummary(state.transactions, state.groups);
+    const comparePeriod = document.getElementById("compareSelect").value;
+    let prevSummary = null;
+    if(comparePeriod){ const saved = await loadMonth(comparePeriod); if(saved) prevSummary = saved.summary; }
+
+    const groupRows = Object.keys(summary.byGroup)
+      .filter(g => g !== INCOME_GROUP)
+      .map(g => {
+        const cur = summary.byGroup[g] || 0;
+        const prev = prevSummary ? (prevSummary.byGroup[g] || 0) : "";
+        const delta = prevSummary ? cur - prev : "";
+        return { "Группа": g, "Текущий период, ₸": cur, ["Предыдущий период (" + (comparePeriod||"—") + "), ₸"]: prev, "Δ, ₸": delta };
+      });
+    const ws2 = XLSX.utils.json_to_sheet(groupRows);
+    XLSX.utils.book_append_sheet(wb, ws2, "Сводка по группам");
+
+    const ws3 = XLSX.utils.aoa_to_sheet([
+      ["Период", state.period || "—"],
+      ["Доходы, ₸", summary.income],
+      ["Расходы, ₸", summary.expense],
+      ["Баланс, ₸", summary.balance],
+      ["Период сравнения", comparePeriod || "—"]
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws3, "Итоги");
+
+    XLSX.writeFile(wb, "Бюджет_" + (state.period || "период") + ".xlsx");
+  }
+
+  // ---------- upload flow ----------
+  async function handleExtract(){
+    const files = document.getElementById("pdfInput").files;
+    if(!files.length){ logMsg("Выберите хотя бы один PDF-файл.", "err"); return; }
+    document.getElementById("extractBtn").disabled = true;
+    let totalAdded = 0;
+    for(const file of files){
+      try{
+        const text = await extractTextFromPdf(file);
+        const parsed = parseTextToTransactions(text);
+        state.transactions.push(...parsed);
+        totalAdded += parsed.length;
+        logMsg(file.name + " — распознано операций: " + parsed.length, "ok");
+      }catch(e){
+        console.error(e);
+        logMsg(file.name + " — не удалось прочитать файл: " + e.message, "err");
+      }
+    }
+    document.getElementById("extractBtn").disabled = false;
+    if(totalAdded > 0){
+      renderOpsTable();
+      switchTab("ops");
+    }
+  }
+
+  // ---------- tabs ----------
+  function switchTab(name){
+    document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+    document.getElementById("tab-upload").style.display = name === "upload" ? "block" : "none";
+    document.getElementById("tab-ops").style.display = name === "ops" ? "block" : "none";
+    document.getElementById("tab-dash").style.display = name === "dash" ? "block" : "none";
+    if(name === "dash"){ populateCompareSelect().then(renderDashboard); }
+  }
+
+  // ---------- init ----------
+  function init(){
+    const today = new Date();
+    const defaultPeriod = today.getFullYear() + "-" + String(today.getMonth()+1).padStart(2,"0");
+    document.getElementById("periodInput").value = defaultPeriod;
+    state.period = defaultPeriod;
+    document.getElementById("periodTag").textContent = "Период: " + defaultPeriod;
+
+    document.getElementById("periodInput").onchange = e => {
+      state.period = e.target.value;
+      document.getElementById("periodTag").textContent = state.period ? ("Период: " + state.period) : "Период не выбран";
+    };
+
+    document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+    document.getElementById("extractBtn").onclick = handleExtract;
+    document.getElementById("addRowBtn").onclick = () => {
+      state.transactions.push({ id: "r"+(rowSeq++), date: state.period ? state.period+"-01" : "", desc: "", amount: 0, group: "Прочее" });
+      renderOpsTable();
+    };
+    document.getElementById("addGroupBtn").onclick = () => {
+      const input = document.getElementById("newGroupInput");
+      const val = input.value.trim();
+      if(!val) return;
+      if(state.groups.includes(val)){ alert("Такая группа уже есть."); return; }
+      state.groups.splice(state.groups.length - 2, 0, val); // insert before Доход/Прочее tail
+      input.value = "";
+      renderGroupChips(); renderOpsTable();
+    };
+    document.getElementById("saveMonthBtn").onclick = saveMonth;
+    document.getElementById("exportBtn").onclick = exportExcel;
+    document.getElementById("refreshDashBtn").onclick = renderDashboard;
+    document.getElementById("compareSelect").onchange = renderDashboard;
+
+    renderOpsTable();
+    renderGroupChips();
+    refreshSavedList();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
